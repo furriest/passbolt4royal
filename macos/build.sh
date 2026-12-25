@@ -19,6 +19,17 @@ GOARCH=amd64 CC="clang -arch x86_64" go build -trimpath -ldflags="-s -w" -o dist
 wait "$arm"
 lipo -create -output "$app/Contents/MacOS/passbolt4royal" dist/arm64 dist/amd64
 cp royal/Passbolt.rjson "$app/Contents/Resources/"
+cp ../LICENSE "$app/Contents/Resources/LICENSE.txt"
+# Лицензии Go и библиотек, вошедших в программу. Без файла лицензии сборка падает.
+licenses="$app/Contents/Resources/THIRD-PARTY-LICENSES.txt"
+golicense="$(go env GOROOT)/LICENSE"
+[ -f "$golicense" ] || golicense="$(go env GOROOT)/../LICENSE" # так раскладывает Homebrew
+{ echo "=== Go"; cat "$golicense"; } > "$licenses"
+go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}|{{.Dir}}{{end}}{{end}}' . | sort -u |
+	while IFS='|' read -r name path; do
+		printf '\n=== %s\n' "$name"
+		cat "$path"/LICENSE*
+	done >> "$licenses"
 sed "s/@VERSION@/$version/g" Info.plist > "$app/Contents/Info.plist"
 plutil -lint "$app/Contents/Info.plist"
 
