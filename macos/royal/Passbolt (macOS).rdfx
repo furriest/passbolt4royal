@@ -1,0 +1,16 @@
+<DynamicFolderExport>
+  <Name>Dynamic Folder Export</Name>
+  <Objects>
+    <DynamicFolderExportObject>
+      <Type>DynamicFolder</Type>
+      <Name>Passbolt</Name>
+      <Description>Credentials from Passbolt. Requires Passbolt4Royal.app.</Description>
+      <Notes />
+      <CustomProperties />
+      <ScriptInterpreter>bash</ScriptInterpreter>
+      <Script><![CDATA[exec /Applications/Passbolt4Royal.app/Contents/MacOS/passbolt4royal list]]></Script>
+      <DynamicCredentialScriptInterpreter>bash</DynamicCredentialScriptInterpreter>
+      <DynamicCredentialScript><![CDATA[exec /Applications/Passbolt4Royal.app/Contents/MacOS/passbolt4royal get '$DynamicCredential.EffectiveID$']]></DynamicCredentialScript>
+    </DynamicFolderExportObject>
+  </Objects>
+</DynamicFolderExport>
