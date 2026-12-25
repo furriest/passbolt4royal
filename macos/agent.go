@@ -70,7 +70,15 @@ func runAgent(dir string, prompt Prompter, loadKey func(string) (string, error),
 		allow:    allow,
 		lastUsed: time.Now(),
 	}
-	go a.autoLock(ctx, time.Duration(cfg.AutoLockMinutes)*time.Minute)
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	binary, err := os.Stat(self)
+	if err != nil {
+		return err
+	}
+	go a.autoLock(ctx, time.Duration(cfg.AutoLockMinutes)*time.Minute, func() bool { return replaced(self, binary) })
 	go func() { <-ctx.Done(); l.Close() }()
 	for {
 		conn, err := l.Accept()
@@ -84,8 +92,8 @@ func runAgent(dir string, prompt Prompter, loadKey func(string) (string, error),
 	}
 }
 
-func (a *agent) autoLock(ctx context.Context, idle time.Duration) {
-	t := time.NewTicker(15 * time.Second)
+func (a *agent) autoLock(ctx context.Context, idle time.Duration, updated func() bool) {
+	t := time.NewTicker(5 * time.Second)
 	defer t.Stop()
 	for {
 		select {
@@ -96,12 +104,19 @@ func (a *agent) autoLock(ctx context.Context, idle time.Duration) {
 			// Round(0) убирает монотонные часы: они стоят, пока Mac спит.
 			expired := a.active == 0 && time.Now().Round(0).Sub(a.lastUsed.Round(0)) > idle
 			a.mu.Unlock()
-			if expired {
+			// Обновлённую программу старый агент не признает своей, поэтому уступает место.
+			if expired || updated() {
 				a.stop()
 				return
 			}
 		}
 	}
+}
+
+// replaced сообщает, что файл программы удалили или заменили.
+func replaced(path string, was os.FileInfo) bool {
+	now, err := os.Stat(path)
+	return err != nil || !os.SameFile(was, now)
 }
 
 func (a *agent) serve(ctx context.Context, conn net.Conn) {

@@ -19,6 +19,8 @@ GOARCH=amd64 CC="clang -arch x86_64" go build -trimpath -ldflags="-s -w" -o dist
 wait "$arm"
 lipo -create -output "$app/Contents/MacOS/passbolt4royal" dist/arm64 dist/amd64
 cp royal/Passbolt.rjson "$app/Contents/Resources/"
+cp icon/AppIcon.icns "$app/Contents/Resources/"
+textutil -convert rtf -inputencoding UTF-8 -output "dist/root/README.rtf" dmg/README.html
 cp ../LICENSE "$app/Contents/Resources/LICENSE.txt"
 # Лицензии Go и библиотек, вошедших в программу. Без файла лицензии сборка падает.
 licenses="$app/Contents/Resources/THIRD-PARTY-LICENSES.txt"

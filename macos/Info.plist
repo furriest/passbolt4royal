@@ -5,6 +5,7 @@
 	<key>CFBundleIdentifier</key><string>io.github.furriest.passbolt4royal</string>
 	<key>CFBundleName</key><string>Passbolt4Royal</string>
 	<key>CFBundleExecutable</key><string>passbolt4royal</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>@VERSION@</string>
 	<key>CFBundleVersion</key><string>@VERSION@</string>

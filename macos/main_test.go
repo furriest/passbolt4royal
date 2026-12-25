@@ -305,3 +305,27 @@ func TestDescribeHidesValues(t *testing.T) {
 		}
 	}
 }
+
+func TestAgentStopsAfterUpdate(t *testing.T) {
+	t.Parallel()
+	p := filepath.Join(t.TempDir(), "bin")
+	write := func(name string) { must(0, os.WriteFile(name, []byte("x"), 0o600)) }
+	write(p)
+	was := must(os.Stat(p))
+	if replaced(p, was) {
+		t.Fatal("файл не менялся")
+	}
+	write(p + ".new")
+	must(0, os.Rename(p+".new", p))
+	if !replaced(p, was) {
+		t.Error("замена не замечена")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	a := &agent{stop: cancel, lastUsed: time.Now()}
+	go a.autoLock(ctx, time.Hour, func() bool { return replaced(p, was) })
+	select {
+	case <-ctx.Done():
+	case <-time.After(10 * time.Second):
+		t.Error("агент не завершился")
+	}
+}
