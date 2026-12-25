@@ -14,6 +14,8 @@ import (
 type Config struct {
 	Server         string `json:"server"`
 	KeyFingerprint string `json:"key_fingerprint"`
+	// KeyRef — имя записи с ключом в Связке ключей.
+	KeyRef string `json:"key_ref"`
 	// ServerKey — публичный ключ сервера, подтверждённый при настройке.
 	ServerKey       string `json:"server_key"`
 	AutoLockMinutes int    `json:"auto_lock_minutes"`
@@ -60,6 +62,9 @@ func loadConfig(dir string) (*Config, error) {
 	}
 	if c.AutoLockMinutes <= 0 {
 		c.AutoLockMinutes = defaultAutoLockMinutes
+	}
+	if c.KeyRef == "" { // настройки самой первой версии
+		c.KeyRef = c.KeyFingerprint
 	}
 	return &c, nil
 }

@@ -7,26 +7,28 @@ import (
 	"os/exec"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/keybase/go-keychain"
 )
 
 const keychainService = "passbolt4royal"
 
-func keychainItem(fingerprint string) keychain.Item {
+func keychainItem(ref string) keychain.Item {
 	it := keychain.NewItem()
 	it.SetSecClass(keychain.SecClassGenericPassword)
 	it.SetService(keychainService)
-	it.SetAccount(fingerprint)
+	it.SetAccount(ref)
 	return it
 }
 
+// newKeyRef даёт каждой настройке свою запись: запись, созданную сборкой с другой
+// подписью, macOS не разрешает ни изменить, ни удалить (ошибка -25244).
+func newKeyRef(fingerprint string) string { return fingerprint + "/" + uuid.NewString() }
+
 // saveKey кладёт приватный ключ в Связку ключей в том виде, в каком его выдал
 // Passbolt, то есть зашифрованным парольной фразой.
-func saveKey(fingerprint, armored string) error {
-	if err := keychain.DeleteItem(keychainItem(fingerprint)); err != nil && err != keychain.ErrorItemNotFound {
-		return err
-	}
-	it := keychainItem(fingerprint)
+func saveKey(ref, armored string) error {
+	it := keychainItem(ref)
 	it.SetLabel("Passbolt для Royal TSX")
 	it.SetData([]byte(armored))
 	it.SetSynchronizable(keychain.SynchronizableNo)
@@ -34,8 +36,10 @@ func saveKey(fingerprint, armored string) error {
 	return keychain.AddItem(it)
 }
 
-func loadKey(fingerprint string) (string, error) {
-	q := keychainItem(fingerprint)
+func deleteKey(ref string) error { return keychain.DeleteItem(keychainItem(ref)) }
+
+func loadKey(ref string) (string, error) {
+	q := keychainItem(ref)
 	q.SetMatchLimit(keychain.MatchLimitOne)
 	q.SetReturnData(true)
 	res, err := keychain.QueryItem(q)

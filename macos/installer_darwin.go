@@ -33,7 +33,7 @@ func bundlePath() string {
 func runInstaller(dir, app string) error {
 	ctx := context.Background()
 	if app != installedApp {
-		return moveToApplications(ctx, app)
+		return moveToApplications(ctx, dir, app)
 	}
 	if cfg, err := loadConfig(dir); err == nil {
 		b, err := button(ctx, "Passbolt подключён: "+cfg.Server+"\n\nПароли запрашивает только Royal TSX.", "Настроить заново", "Заблокировать", "Готово")
@@ -51,7 +51,7 @@ func runInstaller(dir, app string) error {
 }
 
 // moveToApplications ставит приложение туда, где его ждёт скрипт Royal.
-func moveToApplications(ctx context.Context, app string) error {
+func moveToApplications(ctx context.Context, dir, app string) error {
 	if _, err := button(ctx, "Установить Passbolt4Royal в папку «Программы»?", "Отмена", "Установить"); err != nil {
 		return err
 	}
@@ -70,6 +70,10 @@ func moveToApplications(ctx context.Context, app string) error {
 	if err := os.Rename(tmp, installedApp); err != nil {
 		return err
 	}
+	// Агент прежней версии не признает новую программу своей.
+	if err := lockAgent(dir); err != nil {
+		return err
+	}
 	return exec.Command("/usr/bin/open", "-n", installedApp).Run()
 }
 
@@ -86,11 +90,17 @@ func configure(ctx context.Context, dir string) error {
 		addr+"\n"+groupFingerprint(serverFP), "Отмена", "Отпечаток верный"); err != nil {
 		return err
 	}
-	if err := saveKey(fingerprint, armored); err != nil {
+	old, _ := loadConfig(dir) // nil при первой настройке
+	ref := newKeyRef(fingerprint)
+	if err := saveKey(ref, armored); err != nil {
 		return fmt.Errorf("не удалось сохранить ключ в Связку ключей: %w", err)
 	}
-	if err := saveConfig(dir, &Config{Server: addr, KeyFingerprint: fingerprint, ServerKey: serverKey, AutoLockMinutes: defaultAutoLockMinutes}); err != nil {
+	if err := saveConfig(dir, &Config{Server: addr, KeyFingerprint: fingerprint, KeyRef: ref, ServerKey: serverKey, AutoLockMinutes: defaultAutoLockMinutes}); err != nil {
 		return err
+	}
+	if old != nil {
+		// Чужую запись удалить не получится; ключ в ней зашифрован, это не помеха.
+		_ = deleteKey(old.KeyRef)
 	}
 	if err := lockAgent(dir); err != nil { // прежний агент держит старые настройки
 		return err

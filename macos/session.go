@@ -38,7 +38,7 @@ type Prompter interface {
 // несколько одновременных подключений вызывают только одно окно входа.
 type Session struct {
 	cfg     *Config
-	loadKey func(fingerprint string) (string, error)
+	loadKey func(ref string) (string, error)
 	prompt  Prompter
 
 	mu          sync.Mutex
@@ -88,7 +88,7 @@ func isAuthError(err error) bool {
 
 // unlock спрашивает парольную фразу и входит с новым клиентом.
 func (s *Session) unlock(ctx context.Context) error {
-	armored, err := s.loadKey(s.cfg.KeyFingerprint)
+	armored, err := s.loadKey(s.cfg.KeyRef)
 	if err != nil {
 		return fmt.Errorf("не удалось прочитать ключ из Связки ключей: %w", err)
 	}
