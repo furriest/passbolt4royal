@@ -43,7 +43,7 @@ func loadKey(fingerprint string) (string, error) {
 		return "", err
 	}
 	if len(res) == 0 {
-		return "", errors.New("ключ не найден, выполните setup")
+		return "", errors.New("ключ не найден, откройте Passbolt4Royal и настройте заново")
 	}
 	return string(res[0].Data), nil
 }
@@ -54,7 +54,7 @@ type dialogPrompter struct{}
 const dialogScript = `on run argv
 	activate
 	set isHidden to (item 2 of argv) is "hidden"
-	set r to display dialog (item 1 of argv) with title "Passbolt для Royal" default answer "" hidden answer isHidden buttons {"Отмена", "Войти"} default button "Войти" cancel button "Отмена" giving up after 180
+	set r to display dialog (item 1 of argv) with title "Passbolt для Royal" default answer "" hidden answer isHidden buttons {"Отмена", "Далее"} default button "Далее" cancel button "Отмена" giving up after 180
 	if gave up of r then error number -128
 	return text returned of r
 end run`
@@ -64,7 +64,11 @@ func ask(ctx context.Context, text string, hidden bool) (string, error) {
 	if hidden {
 		mode = "hidden"
 	}
-	cmd := exec.CommandContext(ctx, "/usr/bin/osascript", "-e", dialogScript, text, mode)
+	return osascript(ctx, dialogScript, text, mode)
+}
+
+func osascript(ctx context.Context, script string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, "/usr/bin/osascript", append([]string{"-e", script}, args...)...)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -75,7 +79,7 @@ func ask(ctx context.Context, text string, hidden bool) (string, error) {
 		if strings.Contains(stderr.String(), "-128") {
 			return "", errCancelled
 		}
-		return "", fmt.Errorf("не удалось показать окно входа: %s", strings.TrimSpace(stderr.String()))
+		return "", fmt.Errorf("не удалось показать окно: %s", strings.TrimSpace(stderr.String()))
 	}
 	return strings.TrimSuffix(string(out), "\n"), nil
 }

@@ -49,7 +49,7 @@ func ensureBaseDir() (string, error) {
 func loadConfig(dir string) (*Config, error) {
 	b, err := os.ReadFile(filepath.Join(dir, "config.json"))
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, errors.New("плагин не настроен: выполните в Терминале passbolt4royal setup")
+		return nil, errors.New("плагин не настроен: откройте приложение Passbolt4Royal")
 	}
 	if err != nil {
 		return nil, err

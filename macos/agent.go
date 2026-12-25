@@ -30,6 +30,7 @@ type response struct {
 type agent struct {
 	session *Session
 	stop    context.CancelFunc
+	allow   func(conn net.Conn, op string) error
 
 	mu       sync.Mutex
 	active   int
@@ -40,7 +41,7 @@ func socketPath(dir string) string { return filepath.Join(dir, "agent.sock") }
 
 // runAgent — фоновый процесс. Только он держит в памяти ключ и сессию;
 // блокировка — это его завершение.
-func runAgent(dir string, prompt Prompter, loadKey func(string) (string, error)) error {
+func runAgent(dir string, prompt Prompter, loadKey func(string) (string, error), allow func(net.Conn, string) error) error {
 	lock, err := os.OpenFile(filepath.Join(dir, "agent.lock"), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return err
@@ -66,6 +67,7 @@ func runAgent(dir string, prompt Prompter, loadKey func(string) (string, error))
 	a := &agent{
 		session:  &Session{cfg: cfg, loadKey: loadKey, prompt: prompt},
 		stop:     cancel,
+		allow:    allow,
 		lastUsed: time.Now(),
 	}
 	go a.autoLock(ctx, time.Duration(cfg.AutoLockMinutes)*time.Minute)
@@ -116,7 +118,12 @@ func (a *agent) serve(ctx context.Context, conn net.Conn) {
 	defer cancel()
 	go func() { _, _ = io.Copy(io.Discard, conn); cancel() }()
 
-	data, err := a.handle(ctx, req)
+	// Проверка идёт до окна входа, чтобы чужая программа не могла его вызвать.
+	var data any
+	err := a.allow(conn, req.Op)
+	if err == nil {
+		data, err = a.handle(ctx, req)
+	}
 	var res response
 	if err == nil {
 		res.Data, err = json.Marshal(data)
@@ -135,7 +142,7 @@ func (a *agent) handle(ctx context.Context, req request) (any, error) {
 	switch req.Op {
 	case "lock":
 		return true, nil
-	case "list", "get":
+	case "list", "get", "unlock":
 	default:
 		return nil, fmt.Errorf("неизвестная операция %q", req.Op)
 	}
@@ -150,7 +157,7 @@ func (a *agent) handle(ctx context.Context, req request) (any, error) {
 		a.mu.Unlock()
 	}()
 
-	if req.Op == "list" {
+	if req.Op != "get" {
 		r, err := a.session.List(ctx)
 		if err != nil {
 			return nil, err
@@ -160,6 +167,9 @@ func (a *agent) handle(ctx context.Context, req request) (any, error) {
 		}
 		if r.skipped > 0 && len(r.entries) == 0 {
 			return nil, fmt.Errorf("ни одну запись не удалось прочитать (всего %d)", r.skipped)
+		}
+		if req.Op == "unlock" {
+			return len(r.entries), nil
 		}
 		log.Printf("list: отдано записей: %d", len(r.entries))
 		return buildDocument(r.entries, r.folders), nil

@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	userAgent   = "passbolt4royal/0.1"
+	userAgent   = "passbolt4royal"
 	maxAttempts = 3
 )
 
@@ -134,7 +134,7 @@ func verifyServer(ctx context.Context, c *api.Client, pinned string) error {
 		return fmt.Errorf("сервер Passbolt недоступен: %w", err)
 	}
 	if !strings.EqualFold(got, want.GetFingerprint()) {
-		return fmt.Errorf("ключ сервера Passbolt изменился (отпечаток %s). Вход остановлен. Если ключ сменил администратор, выполните setup заново", got)
+		return fmt.Errorf("ключ сервера Passbolt изменился (отпечаток %s). Вход остановлен. Если ключ сменил администратор, откройте Passbolt4Royal и настройте заново", got)
 	}
 	token := "gpgauthv1.3.0|36|" + uuid.NewString() + "|gpgauthv1.3.0"
 	enc, err := c.EncryptMessageWithPublicKey(pinned, token)

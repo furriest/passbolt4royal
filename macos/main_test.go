@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,11 +25,16 @@ func TestMain(m *testing.M) {
 		err := runAgent(dir, &fakePrompt{pass: []string{testPass}, codes: []string{testCode}}, func(string) (string, error) {
 			b, err := os.ReadFile(filepath.Join(dir, "key"))
 			return string(b), err
-		})
+		}, func(net.Conn, string) error { return nil })
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+		return
+	}
+	if len(os.Args) == 3 && os.Args[1] == "peer" {
+		c := must(net.Dial("unix", os.Args[2]))
+		_, _ = c.Read(make([]byte, 1)) // ждёт, пока его проверят
 		return
 	}
 	os.Exit(m.Run())
@@ -249,7 +255,7 @@ func TestAgentProcess(t *testing.T) {
 	dir := must(os.MkdirTemp("/tmp", "p4r")) // путь к сокету ограничен 104 байтами
 	t.Setenv("PASSBOLT4ROYAL_HOME", dir)
 	t.Cleanup(func() { _, _ = call(dir, request{Op: "lock"}); os.RemoveAll(dir) })
-	if _, err := callStarting(dir, request{Op: "list"}); err == nil || !strings.Contains(err.Error(), "setup") {
+	if _, err := callStarting(dir, request{Op: "list"}); err == nil || !strings.Contains(err.Error(), "не настроен") {
 		t.Fatalf("без настройки: %v", err)
 	}
 	if err := saveConfig(dir, m.config()); err != nil {

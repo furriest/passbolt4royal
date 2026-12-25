@@ -1,0 +1,15 @@
+{
+  "Name": "Passbolt",
+  "Objects": [
+    {
+      "Type": "DynamicFolder",
+      "Name": "Passbolt",
+      "ID": "passbolt4royal",
+      "Description": "Credentials from Passbolt",
+      "ScriptInterpreter": "bash",
+      "Script": "exec /Applications/Passbolt4Royal.app/Contents/MacOS/passbolt4royal list",
+      "DynamicCredentialScriptInterpreter": "bash",
+      "DynamicCredentialScript": "exec /Applications/Passbolt4Royal.app/Contents/MacOS/passbolt4royal get '$DynamicCredential.EffectiveID$'"
+    }
+  ]
+}
